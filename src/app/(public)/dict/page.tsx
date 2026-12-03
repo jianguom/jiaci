@@ -3,6 +3,9 @@ import Link from "next/link";
 import { loadPublicBooks } from "@/lib/public-dict";
 
 export const revalidate = 86400;
+// 构建 Docker 镜像时没有数据库可连（数据在部署后才导入），跳过构建期预渲染、改为请求时渲染；
+// 普通构建仍是 ISR 缓存。
+export const dynamic = process.env.BUILD_WITHOUT_DB === "1" ? "force-dynamic" : "auto";
 
 const fmt = (n: number) => n.toLocaleString("zh-CN");
 
