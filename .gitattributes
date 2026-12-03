@@ -1,0 +1,5 @@
+# Docker 相关文件强制 LF：Windows 下检出为 CRLF 会让 Dockerfile / 容器入口脚本出错
+Dockerfile text eol=lf
+docker/*.sh text eol=lf
+docker-compose.yml text eol=lf
+.github/workflows/*.yml text eol=lf

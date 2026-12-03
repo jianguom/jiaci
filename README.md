@@ -133,6 +133,21 @@ npm run categories:build
 
 词条的 AI 资料用 `npm run ai:fill` 填充（需要在 `.env` 里配模型厂商的 Key，付费；配了 `DEEPSEEK_API_KEY` 的话，用户也能在详情页对没有资料的词点「生成 AI 资料」现场生成一份，每人每天有次数上限），发音音频用 `npm run audio:generate` 生成（Edge-TTS，免费，也可换成自托管的 Kokoro）；没有这两样应用照常可用——详情用词典释义兜底，发音缺文件时按需合成、再不行退到浏览器语音。各脚本的参数见文件头部注释。
 
+## Docker 部署
+
+镜像发布在 Docker Hub：`nucas/jiaci`。推送到 `main` 或打 `v*` 标签时，`.github/workflows/docker.yml` 会自动构建并推送；仓库需配置 Actions Secrets `DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`（Docker Hub Access Token），可选变量 `SITE_URL`（构建时写进登录页、robots 与 sitemap）。
+
+```bash
+cp .env.example .env      # 至少改 SESSION_SECRET、SITE_URL、POSTGRES_PASSWORD
+docker compose up -d      # app + PostgreSQL 16；容器启动时自动执行 prisma migrate deploy
+```
+
+- 数据卷：`pgdata`（数据库）与 `audio`（发音音频，挂到 `AUDIO_DIR=/data/audio`）。
+- 应用容器以非 root 用户运行，首次启动会等数据库就绪后执行迁移（`RUN_MIGRATIONS=false` 可跳过）。
+- 构建时变量（`SITE_URL`、`NEXT_PUBLIC_UMAMI_*`）会内联进产物，改了要重建镜像；`DATABASE_URL`、`SESSION_SECRET`、各类 API Key 是运行时变量。
+- 镜像只包含应用与表结构，词条与内置词库仍需按上一节「内容数据」导入（在能访问数据库的机器上指向该库执行）。
+- 更新：`docker compose pull && docker compose up -d`。
+
 ## 设计要点
 
 - **浏览时不调用 AI**：词条的 AI 资料由离线脚本按学习维度拆成字段、经 zod 契约校验后写库，按模型厂商分表、全局共用；用户可在设置里选资料来源（自动 / DeepSeek / OpenAI），没有 AI 资料的词用词典字段兜底显示。唯一会在线上调模型的地方是详情页的「生成 AI 资料」：只对一家资料都没有的词开放，服务端后台生成（同一套提示词与校验）、页面轮询，每人 24 小时 / 每分钟与每个 IP 都有次数上限，被拒太多次自动封一段时间。

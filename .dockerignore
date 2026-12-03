@@ -1,0 +1,30 @@
+# 依赖与构建产物（镜像内重新安装、重新构建）
+node_modules
+.next
+npm-debug.log*
+
+# 本地数据与音频（运行时挂载，不打进镜像）
+data
+storage
+*.log
+
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+
+# 版本库与本机配置
+.git
+.gitignore
+.github
+.idea
+.vscode
+
+# 文档与部署辅助
+docs
+deploy
+e2e
+
+# 测试与缓存
+coverage
+*.tsbuildinfo

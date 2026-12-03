@@ -1,0 +1,54 @@
+# 单机部署：应用 + PostgreSQL 16。
+# 1) cp .env.example .env，至少改 SESSION_SECRET、SITE_URL、POSTGRES_PASSWORD
+# 2) docker compose up -d
+# 3) 首次装完数据库是空的：词库与词条数据按 README「内容数据」一节用脚本导入
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aiword}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aiword}
+      POSTGRES_DB: ${POSTGRES_DB:-aiword}
+      TZ: Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aiword} -d ${POSTGRES_DB:-aiword}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    image: nucas/jiaci:latest
+    build:
+      context: .
+      args:
+        # 这三项在构建时内联进产物，改了要重新 build
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_UMAMI_SCRIPT: ${NEXT_PUBLIC_UMAMI_SCRIPT:-}
+        NEXT_PUBLIC_UMAMI_WEBSITE_ID: ${NEXT_PUBLIC_UMAMI_WEBSITE_ID:-}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-aiword}:${POSTGRES_PASSWORD:-aiword}@db:5432/${POSTGRES_DB:-aiword}?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?请在 .env 中设置 SESSION_SECRET}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      SITE_HOST: ${SITE_HOST:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      KOKORO_BASE_URL: ${KOKORO_BASE_URL:-}
+      PURGE_TOKEN: ${PURGE_TOKEN:-}
+      AUDIO_DIR: /data/audio
+    volumes:
+      - audio:/data/audio
+
+volumes:
+  pgdata:
+  audio:
